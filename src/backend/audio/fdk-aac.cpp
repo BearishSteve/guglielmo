@@ -95,11 +95,11 @@ int16_t fdkAAC::MP42PCM(stream_parms *sp, uint8_t packet[],
             (int)info->sampleRate / 8)
             newAudio(info->frameSize, info->sampleRate);
     } else if (info->numChannels == 1) {
-        int16_t *buffer = (int16_t *)alloca(2 * info->frameSize);
+        int16_t *buffer = (int16_t *)alloca(2 * info->frameSize * sizeof(int16_t));
         int16_t i;
         for (i = 0; i < info->frameSize; i++) {
             buffer[2 * i] = ((int16_t *)bufp)[i];
-            buffer[2 * i + 1] = bufp[2 * i];
+            buffer[2 * i + 1] = buffer[2 * i];
         }
         audioBuffer->putDataIntoBuffer(buffer, info->frameSize * 2);
         if (audioBuffer->GetRingBufferReadAvailable() >
