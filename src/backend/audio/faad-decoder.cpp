@@ -143,13 +143,16 @@ int16_t faadDecoder::MP42PCM(stream_parms *sp, uint8_t buffer[],
         if (audioBuffer->GetRingBufferReadAvailable() > (int)sampleRate / 8)
             newAudio(sampleRate / 10, sampleRate);
     } else if (channels == 1) {
-        int16_t *buffer = (int16_t *)alloca(2 * samples);
+        // mono: duplicate every sample into left and right, so we need
+        // room for 2 * samples int16 values (was 2 * samples bytes, which
+        // overflowed the stack and crashed on mono DAB+ stations)
+        int16_t *buffer = (int16_t *)alloca(2 * samples * sizeof(int16_t));
         int16_t i;
         for (i = 0; i < samples; i++) {
             buffer[2 * i] = ((int16_t *)outBuffer)[i];
             buffer[2 * i + 1] = buffer[2 * i];
         }
-        audioBuffer->putDataIntoBuffer(buffer, samples);
+        audioBuffer->putDataIntoBuffer(buffer, 2 * samples);
         if (audioBuffer->GetRingBufferReadAvailable() > (int)sampleRate / 8)
             newAudio(samples, sampleRate);
     } else
