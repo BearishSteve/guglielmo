@@ -43,7 +43,15 @@ jobs:
           mkdir -p dist
           exe=$(find build -maxdepth 2 -name guglielmo.exe | head -1)
           cp "$exe" dist/
-          (windeployqt --release --no-translations dist/guglielmo.exe || windeployqt6 --release --no-translations dist/guglielmo.exe || windeployqt-qt6 --release --no-translations dist/guglielmo.exe) || true
+          wdq=$(ls /ucrt64/bin/windeployqt-qt5.exe /ucrt64/bin/windeployqt.exe /ucrt64/share/qt5/bin/windeployqt.exe /ucrt64/lib/qt5/bin/windeployqt.exe 2>/dev/null | head -1)
+          echo "windeployqt: $wdq"
+          [ -n "$wdq" ] && "$wdq" --release --no-translations dist/guglielmo.exe || true
+          # make sure the Qt plugins are there even if windeployqt is missing
+          plug=$(dirname "$(find /ucrt64 -path '*plugins/platforms/qwindows.dll' | head -1)")/..
+          for d in platforms styles audio mediaservice imageformats; do
+            [ -d "$plug/$d" ] && [ ! -d "dist/$d" ] && cp -r "$plug/$d" dist/
+          done
+          ls dist
           # copy every MinGW DLL the program (and the Qt plugins) depend on
           for f in dist/guglielmo.exe $(find dist -name '*.dll'); do
             ldd "$f" | awk '/\/ucrt64\// {print $3}'
@@ -64,8 +72,9 @@ jobs:
           unzip -q -o *.zip || exit 0
           dll=$(find . -path '*x64*' -name rtlsdr.dll | head -1)
           if [ -n "$dll" ]; then
-            # the RTL-SDR Blog driver supports the V4 stick and older ones
-            cp "$(dirname "$dll")"/*.dll ../dist/
+            # alternative driver from RTL-SDR Blog, kept apart
+            mkdir -p ../dist/rtlsdr-blog-driver
+            cp "$(dirname "$dll")"/*.dll ../dist/rtlsdr-blog-driver/
             echo "RTL-SDR Blog driver installed"
           fi
 
