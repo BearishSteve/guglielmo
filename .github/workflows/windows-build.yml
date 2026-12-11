@@ -34,7 +34,7 @@ jobs:
           qwtinc=$(cygpath -m "$(dirname "$(find /ucrt64/include -name qwt_global.h | head -1)")")
           echo "Qwt headers in $qwtinc"
           cmake -S . -B build -DQWT_INCLUDE_DIRS="$qwtinc" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DLTO=OFF -DMPRIS=OFF -DRTLSDR=ON \
+            -DLTO=OFF -DMPRIS=OFF -DRTLSDR=ON -DCMAKE_CXX_STANDARD_LIBRARIES="-lz"  \
             -DAIRSPY=OFF -DSDRPLAY=OFF -DSDRPLAY_V3=OFF -DHACKRF=OFF -DLIMESDR=OFF
           cmake --build build -j4
 
