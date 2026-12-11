@@ -136,7 +136,13 @@ rtlsdrHandler::~rtlsdrHandler(void) {
 	
     if (open) {	
 	hardStopReader();
+#if IS_WINDOWS
+	// on Windows rtlsdr_close crashes inside libusb at exit (access
+	// violation in libusb_close); the program is ending anyway, and
+	// Windows releases the USB device when the process exits
+#else
 	this->rtlsdr_close(device);
+#endif
     }
     CLOSE_LIBRARY(Handle);
     if (gains != NULL)
