@@ -16,27 +16,18 @@ jobs:
 
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
-          install: >-
-            mingw-w64-x86_64-toolchain
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-pkgconf
-            mingw-w64-x86_64-qt5-base
-            mingw-w64-x86_64-qt5-multimedia
-            mingw-w64-x86_64-qt5-tools
-            mingw-w64-x86_64-qt5-svg
-            mingw-w64-x86_64-qwt-qt5
-            mingw-w64-x86_64-fftw
-            mingw-w64-x86_64-libsndfile
-            mingw-w64-x86_64-libsamplerate
-            mingw-w64-x86_64-faad2
-            mingw-w64-x86_64-portaudio
-            mingw-w64-x86_64-rtl-sdr
-            mingw-w64-x86_64-libusb
-            mingw-w64-x86_64-zlib
-            unzip
+          install: unzip
+
+      - name: Install dependencies (Qt5, else Qt6)
+        run: |
+          P=mingw-w64-ucrt-x86_64
+          common="$P-toolchain $P-cmake $P-ninja $P-pkgconf $P-fftw $P-libsndfile $P-libsamplerate $P-faad2 $P-portaudio $P-libusb $P-zlib"
+          pacman -S --noconfirm --needed $common
+          pacman -S --noconfirm --needed $P-rtl-sdr || echo "no rtl-sdr package"
+          pacman -S --noconfirm --needed $P-qt5-base $P-qt5-multimedia $P-qt5-tools $P-qt5-svg $P-qwt-qt5 \
+            || pacman -S --noconfirm --needed $P-qt6-base $P-qt6-multimedia $P-qt6-tools $P-qt6-svg $P-qwt-qt6
 
       - name: Configure and build
         run: |
@@ -50,13 +41,13 @@ jobs:
           mkdir -p dist
           exe=$(find build -maxdepth 2 -name guglielmo.exe | head -1)
           cp "$exe" dist/
-          windeployqt --release --no-translations dist/guglielmo.exe || true
+          (windeployqt --release --no-translations dist/guglielmo.exe || windeployqt6 --release --no-translations dist/guglielmo.exe || windeployqt-qt6 --release --no-translations dist/guglielmo.exe) || true
           # copy every MinGW DLL the program (and the Qt plugins) depend on
           for f in dist/guglielmo.exe $(find dist -name '*.dll'); do
             ldd "$f" | awk '/\/mingw64\// {print $3}'
           done | sort -u | xargs -r -I{} cp -n {} dist/
           # the app loads rtlsdr.dll at run time
-          cp /mingw64/bin/librtlsdr.dll dist/rtlsdr.dll
+          cp /ucrt64/bin/librtlsdr.dll dist/rtlsdr.dll
           for f in dist/rtlsdr.dll; do ldd "$f" | awk '/\/mingw64\// {print $3}'; done | sort -u | xargs -r -I{} cp -n {} dist/
 
       - name: Add RTL-SDR Blog driver (needed for RTL-SDR v4)
@@ -69,8 +60,9 @@ jobs:
           unzip -q -o *.zip || exit 0
           dll=$(find . -path '*x64*' -name rtlsdr.dll | head -1)
           if [ -n "$dll" ]; then
-            mkdir -p ../dist/rtlsdr-blog-v4
-            cp "$(dirname "$dll")"/*.dll ../dist/rtlsdr-blog-v4/
+            # the RTL-SDR Blog driver supports the V4 stick and older ones
+            cp "$(dirname "$dll")"/*.dll ../dist/
+            echo "RTL-SDR Blog driver installed"
           fi
 
       - uses: actions/upload-artifact@v4
