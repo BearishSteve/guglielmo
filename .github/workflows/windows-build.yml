@@ -25,6 +25,7 @@ jobs:
           P=mingw-w64-ucrt-x86_64
           common="$P-toolchain $P-cmake $P-ninja $P-pkgconf $P-fftw $P-libsndfile $P-libsamplerate $P-faad2 $P-portaudio $P-libusb $P-zlib"
           pacman -S --noconfirm --needed $common
+          pacman -S --noconfirm --needed $P-drmingw || echo "no drmingw"
           pacman -S --noconfirm --needed $P-rtl-sdr || echo "no rtl-sdr package"
           pacman -S --noconfirm --needed $P-qt5-base $P-qt5-multimedia $P-qt5-tools $P-qt5-svg $P-qwt-qt5 \
             || pacman -S --noconfirm --needed $P-qt6-base $P-qt6-multimedia $P-qt6-tools $P-qt6-svg $P-qwt-qt6
@@ -33,7 +34,7 @@ jobs:
         run: |
           qwtinc=$(cygpath -m "$(dirname "$(find /ucrt64/include -name qwt_global.h | head -1)")")
           echo "Qwt headers in $qwtinc"
-          cmake -S . -B build -DQWT_INCLUDE_DIRS="$qwtinc" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          cmake -S . -B build -DQWT_INCLUDE_DIRS="$qwtinc" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DLTO=OFF -DMPRIS=OFF -DRTLSDR=ON -DCMAKE_CXX_STANDARD_LIBRARIES="-lz"  \
             -DAIRSPY=OFF -DSDRPLAY=OFF -DSDRPLAY_V3=OFF -DHACKRF=OFF -DLIMESDR=OFF
           cmake --build build -j4
@@ -70,6 +71,11 @@ jobs:
           else
             echo "WARNING: no librtlsdr.dll"
           fi
+          # crash reporter (Dr. Mingw)
+          for d in exchndl.dll mgwhelp.dll dbghelp.dll symsrv.dll symsrv.yes; do
+            if [ -f /ucrt64/bin/$d ]; then cp -n /ucrt64/bin/$d dist/; fi
+          done
+          ldd dist/exchndl.dll 2>/dev/null | awk '/\/ucrt64\// {print $3}' | while read -r d; do cp -n "$d" dist/; done
           ls -R dist | head -100
           exit 0
 

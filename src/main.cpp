@@ -27,6 +27,25 @@
 #include "constants.h"
 #include "logger.h"
 #include "radio.h"
+#ifdef _WIN32
+#include <windows.h>
+
+// if Dr. Mingw's exchndl.dll sits next to the executable, write a crash
+// report with a stack trace to guglielmo-crash.txt when the program crashes
+static void installCrashHandler(void) {
+    HMODULE h = LoadLibraryA("exchndl.dll");
+    if (h == NULL)
+	return;
+    typedef void (*initFn)(void);
+    typedef BOOL (*setNameFn)(const char *);
+    initFn init = (initFn) GetProcAddress(h, "ExcHndlInit");
+    setNameFn setName = (setNameFn) GetProcAddress(h, "ExcHndlSetLogFileNameA");
+    if (init != NULL)
+	init();
+    if (setName != NULL)
+	setName("guglielmo-crash.txt");
+}
+#endif
 
 static
 void usage(const char *name) {
@@ -34,6 +53,9 @@ void usage(const char *name) {
 }
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+    installCrashHandler();
+#endif
     QString configFile = QString(DEFAULT_CFG);
     QString locale = QLocale::system().name();
     QTranslator *translator;
