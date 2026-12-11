@@ -27,6 +27,7 @@
 #ifndef RTLSDR_HANDLER_H
 #define	RTLSDR_HANDLER_H
 
+#include <atomic>
 #include <stdio.h>
 #include "constants.h"
 #include "device-handler.h"
@@ -90,6 +91,10 @@ private:
     int	 ifGain;
     HINSTANCE Handle;
     dllDriver *workerHandle;
+    void hardStopReader(void);
+public:
+    std::atomic<bool> discarding;
+private:
     bool libraryLoaded;
     bool open;
     int *gains;

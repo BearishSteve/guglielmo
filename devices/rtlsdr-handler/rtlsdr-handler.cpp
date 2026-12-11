@@ -45,6 +45,9 @@ void RTLSDRCallBack(uint8_t *buf, uint32_t len, void *ctx) {
 
     if ((theStick == NULL) || (len != READLEN_DEFAULT))
 	return;
+    // the reader is "stopped": keep streaming, but drop the samples
+    if (theStick->discarding)
+	return;
 
     (void) theStick->_I_Buffer.putDataIntoBuffer (buf, len);
 }
@@ -83,6 +86,7 @@ rtlsdrHandler::rtlsdrHandler(): _I_Buffer (4 * 1024 * 1024) {
     libraryLoaded = false;
     open = false;
     workerHandle = NULL;
+    discarding = true;
     gains = NULL;
 
 #if IS_WINDOWS
@@ -131,7 +135,7 @@ rtlsdrHandler::~rtlsdrHandler(void) {
 	return;
 	
     if (open) {	
-	stopReader();
+	hardStopReader();
 	this->rtlsdr_close(device);
     }
     CLOSE_LIBRARY(Handle);
@@ -231,7 +235,7 @@ bool rtlsdrHandler::setDevice(const char *id) {
     }
     if (open) {
 	log(DEV_RTLSDR, LOG_MIN, "stopping old device %s", currentId);
-	stopReader();
+	hardStopReader();
 	this->rtlsdr_close(device);
 	if (gains != NULL)
 	    delete [] gains;
@@ -241,35 +245,53 @@ bool rtlsdrHandler::setDevice(const char *id) {
     return deviceOpen(devNo);
 }
 
+// Stopping and restarting rtlsdr_read_async on every retune makes libusb
+// crash on Windows (access violation inside libusb while the previous
+// asynchronous read is still being torn down). So once the reader runs,
+// we leave it running: a "restart" just retunes, and a "stop" just
+// discards the incoming samples. The reader is really stopped only when
+// the device is closed or switched.
 bool rtlsdrHandler::restartReader(int32_t frequency) {
-    if (workerHandle != NULL)
+    if (workerHandle != NULL) {
+	discarding = true;
+	log(DEV_RTLSDR, LOG_MIN, "retuning device");
+	this->rtlsdr_set_center_freq(device, frequency);
+	this->rtlsdr_set_agc_mode(device, agcControl);
+	this->rtlsdr_set_tuner_gain(device, gains[ifGain*gainsCount/GAIN_SCALE]);
+	_I_Buffer.FlushRingBuffer();
+	discarding = false;
 	return true;
+    }
 
+    discarding = true;
     _I_Buffer. FlushRingBuffer();
     if (this->rtlsdr_reset_buffer(device) < 0)
 	return false;
 
     log(DEV_RTLSDR, LOG_MIN, "restarting device");
     this->rtlsdr_set_center_freq(device, frequency);
+    this->rtlsdr_set_agc_mode(device, agcControl);
+    this->rtlsdr_set_tuner_gain(device, gains[ifGain*gainsCount/GAIN_SCALE]);
+    discarding = false;
     workerHandle = new dllDriver(this);
-    rtlsdr_set_agc_mode(device, agcControl);
-    rtlsdr_set_tuner_gain(device, gains[ifGain*gainsCount/GAIN_SCALE]);
     return true;
 }
 
 void rtlsdrHandler::stopReader(void) {
+    discarding = true;
+    _I_Buffer.FlushRingBuffer();
+}
+
+void rtlsdrHandler::hardStopReader(void) {
+    discarding = true;
     if (workerHandle == NULL)
 	return;
-    if (workerHandle != NULL) {
-	// rtlsdr_cancel_async is a no-op if rtlsdr_read_async has not
-	// started yet (e.g. a stop right after a restart while scanning):
-	// keep cancelling until the reader thread has really finished,
-	// instead of waiting forever and freezing the GUI
-	do {
-	    this -> rtlsdr_cancel_async(device);
-	} while (!workerHandle->wait(100));
-	delete workerHandle;
-    }
+    // rtlsdr_cancel_async is a no-op if rtlsdr_read_async has not
+    // started yet: keep cancelling until the reader thread has finished
+    do {
+	this -> rtlsdr_cancel_async(device);
+    } while (!workerHandle->wait(100));
+    delete workerHandle;
     workerHandle = NULL;
 }
 
