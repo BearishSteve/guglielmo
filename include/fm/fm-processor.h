@@ -27,6 +27,7 @@
 #ifndef	FM_PROCESSOR_H
 #define	FM_PROCESSOR_H
 
+#include <atomic>
 #include <sndfile.h>
 #include "constants.h"
 #include "fir-filters.h"
@@ -79,6 +80,7 @@ public:
     void setFMRDSDemod(rdsDemodMode);
     void resetRDS(void);
     void setSink(audioBase *);
+    void start(void);
     void startScan(void);
     void stopScan(void);
     void startFullScan(void);
@@ -96,7 +98,7 @@ private:
     int16_t threshold;
     bool initScan;
     bool scanning;
-    bool running;
+    std::atomic<bool> running;
 
     int16_t signalGain;
 

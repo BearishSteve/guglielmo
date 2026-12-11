@@ -180,12 +180,18 @@ fmProcessor::~fmProcessor(void) {
 	delete audioFilter;
 }
 
+// set the running flag before the thread starts, so that a stop() issued
+// right after start() cannot be lost and leave the thread running forever
+void fmProcessor::start(void) {
+    if (isRunning())
+	return;
+    running = true;
+    QThread::start();
+}
+
 void fmProcessor::stop(void) {
-    if (running) {
-	running	= false;
-	while (!isFinished())
-	    usleep(100);
-    }
+    running = false;
+    wait();
 }
 
 void fmProcessor::setSink(audioBase *audioSink) {
@@ -336,7 +342,6 @@ void fmProcessor::run(void) {
     int32_t oldAudioBandwidth = audioBandwidth;
 
     initRDS = true;
-    running = true;
     scanning = false;
     memset(phaseBuffer, 0, sizeof(phaseBuffer));
     memset(pilotBuffer, 0, sizeof(pilotBuffer));

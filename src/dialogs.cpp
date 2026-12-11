@@ -565,7 +565,7 @@ void RadioInterface::nextFullScanFrequency(void) {
 	cleanScreen();
 	FMfreq = (FMfreq*KHz(1)+FMstep*scanIncrement)/KHz(1);
 	frequencyKnob->setValue(double(FMfreq));
-	frequencyLCD->display(qRound(MHz(FMfreq)));
+	frequencyLCD->display(qRound(KHz(FMfreq)));
 	inputDevice->restartReader(qRound(MHz(FMfreq)));
 	log(LOG_EVENT, LOG_MIN, "fm full scan next frequency %f", FMfreq);
 	FMprocessor->start();

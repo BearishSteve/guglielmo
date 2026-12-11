@@ -261,12 +261,14 @@ void rtlsdrHandler::stopReader(void) {
     if (workerHandle == NULL)
 	return;
     if (workerHandle != NULL) {
-	this -> rtlsdr_cancel_async(device);
-	if (workerHandle != NULL) {
-	    while (!workerHandle->isFinished())
-		usleep (100);
-	    delete workerHandle;
-	}
+	// rtlsdr_cancel_async is a no-op if rtlsdr_read_async has not
+	// started yet (e.g. a stop right after a restart while scanning):
+	// keep cancelling until the reader thread has really finished,
+	// instead of waiting forever and freezing the GUI
+	do {
+	    this -> rtlsdr_cancel_async(device);
+	} while (!workerHandle->wait(100));
+	delete workerHandle;
     }
     workerHandle = NULL;
 }
